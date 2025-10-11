@@ -135,11 +135,11 @@ func LogStartMmarServer(tcpPort string, httpPort string) {
 
 }
 
-func LogStartMmarClient(tunnelHost string, tunnelTcpPort string, tunnelHttpPort string, localPort string) {
+func LogStartMmarClient(tunnelHost string, tunnelTcpPort string, tunnelHttpPort string, backendInfo string) {
 	logStr := `Starting %s...
   Creating tunnel:
     Tunnel Host: %s%s%s
-    Local Port: %s
+    Backend: %s
 
 `
 
@@ -159,17 +159,16 @@ func LogStartMmarClient(tunnelHost string, tunnelTcpPort string, tunnelHttpPort 
 		ColorLogStr(constants.BLUE, tunnelHost),
 		tunnelTcpPortStr,
 		tunnelHttpPortStr,
-		ColorLogStr(constants.BLUE, localPort),
+		ColorLogStr(constants.BLUE, backendInfo),
 	)
 }
 
-func LogTunnelCreated(subdomain string, tunnelHost string, tunnelHttpPort string, localPort string) {
-	fmt.Println(subdomain, tunnelHost, tunnelHttpPort, localPort)
+func LogTunnelCreated(subdomain string, tunnelHost string, tunnelHttpPort string, backendInfo string) {
 	logStr := `%s
 
 A mmar tunnel is now open on:
 
->>>  %s://%s.%s%s %s http://localhost:%s
+>>>  %s://%s.%s%s %s %s
 
 `
 	httpProtocol := "https"
@@ -193,6 +192,6 @@ A mmar tunnel is now open on:
 		tunnelHost,
 		tunnelHttpPortStr,
 		ColorLogStr(constants.GREEN, "->"),
-		localPort,
+		backendInfo,
 	)
 }

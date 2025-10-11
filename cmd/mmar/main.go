@@ -30,10 +30,10 @@ func main() {
 	)
 
 	clientCmd := flag.NewFlagSet(constants.CLIENT_CMD, flag.ExitOnError)
-	clientLocalPort := clientCmd.String(
-		"local-port",
-		utils.EnvVarOrDefault(constants.MMAR_ENV_VAR_LOCAL_PORT, constants.CLIENT_LOCAL_PORT),
-		constants.CLIENT_LOCAL_PORT_HELP,
+	clientBackend := clientCmd.String(
+		"backend",
+		utils.EnvVarOrDefault(constants.MMAR_ENV_VAR_BACKEND, constants.CLIENT_BACKEND),
+		constants.CLIENT_BACKEND_HELP,
 	)
 	clientTunnelHttpPort := clientCmd.String(
 		"tunnel-http-port",
@@ -93,7 +93,7 @@ func main() {
 	case constants.CLIENT_CMD:
 		clientCmd.Parse(os.Args[2:])
 		mmarClientConfig := client.ConfigOptions{
-			LocalPort:      *clientLocalPort,
+			Backend:        *clientBackend,
 			TunnelHttpPort: *clientTunnelHttpPort,
 			TunnelTcpPort:  *clientTunnelTcpPort,
 			TunnelHost:     *clientTunnelHost,

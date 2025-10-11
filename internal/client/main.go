@@ -22,10 +22,11 @@ import (
 	"github.com/yusuf-musleh/mmar/constants"
 	"github.com/yusuf-musleh/mmar/internal/logger"
 	"github.com/yusuf-musleh/mmar/internal/protocol"
+	"github.com/yusuf-musleh/mmar/internal/utils"
 )
 
 type ConfigOptions struct {
-	LocalPort      string
+	Backend        string
 	TunnelHttpPort string
 	TunnelTcpPort  string
 	TunnelHost     string
@@ -43,16 +44,34 @@ type MmarClient struct {
 }
 
 func (mc *MmarClient) localizeRequest(request *http.Request) {
-	localhost := fmt.Sprintf("http://localhost:%v%v", mc.LocalPort, request.RequestURI)
-	localURL, urlErr := url.Parse(localhost)
+	// Parse backend to get host and port
+	backendHost, backendPort, err := utils.ParseBackend(mc.Backend)
+	if err != nil {
+		log.Fatalf("Failed to parse backend: %v", err)
+	}
+
+	// Determine protocol based on original backend string
+	var protocol string
+	if strings.HasPrefix(mc.Backend, "https://") {
+		protocol = "https"
+	} else {
+		protocol = "http"
+	}
+
+	backendURL := fmt.Sprintf("%s://%s:%s%s", protocol, backendHost, backendPort, request.RequestURI)
+
+	localURL, urlErr := url.Parse(backendURL)
 	if urlErr != nil {
 		log.Fatalf("Failed to parse URL: %v", urlErr)
 	}
 
-	// Set URL to send request to local server
+	// Set URL to send request to backend server
 	request.URL = localURL
 	// Clear requestURI since it is now a client request
 	request.RequestURI = ""
+
+	// Update Host header to match the backend server
+	request.Host = fmt.Sprintf("%s:%s", backendHost, backendPort)
 }
 
 // Process requests coming from mmar server and forward them to localhost
@@ -258,7 +277,20 @@ func (mc *MmarClient) ProcessTunnelMessages(ctx context.Context) {
 			case protocol.TUNNEL_CREATED, protocol.TUNNEL_RECLAIMED:
 				tunnelSubdomain := string(tunnelMsg.MsgData)
 				mc.subdomain = tunnelSubdomain
-				logger.LogTunnelCreated(tunnelSubdomain, mc.TunnelHost, mc.TunnelHttpPort, mc.LocalPort)
+				// Parse backend for logging with protocol
+				backendHost, backendPort, err := utils.ParseBackend(mc.Backend)
+				if err != nil {
+					logger.Log(constants.RED, fmt.Sprintf("Failed to parse backend: %v", err))
+					os.Exit(1)
+				}
+				var protocol string
+				if strings.HasPrefix(mc.Backend, "https://") {
+					protocol = "https"
+				} else {
+					protocol = "http"
+				}
+				backendInfo := fmt.Sprintf("%s://%s:%s", protocol, backendHost, backendPort)
+				logger.LogTunnelCreated(tunnelSubdomain, mc.TunnelHost, mc.TunnelHttpPort, backendInfo)
 			case protocol.CLIENT_TUNNEL_LIMIT:
 				limit := logger.ColorLogStr(
 					constants.RED,
@@ -318,7 +350,14 @@ func (mc *MmarClient) ProcessTunnelMessages(ctx context.Context) {
 }
 
 func Run(config ConfigOptions) {
-	logger.LogStartMmarClient(config.TunnelHost, config.TunnelTcpPort, config.TunnelHttpPort, config.LocalPort)
+	// Parse backend for logging
+	backendHost, backendPort, err := utils.ParseBackend(config.Backend)
+	if err != nil {
+		logger.Log(constants.RED, fmt.Sprintf("Failed to parse backend: %v", err))
+		os.Exit(1)
+	}
+	backendInfo := fmt.Sprintf("%s:%s", backendHost, backendPort)
+	logger.LogStartMmarClient(config.TunnelHost, config.TunnelTcpPort, config.TunnelHttpPort, backendInfo)
 
 	// Channel handler for interrupt signal
 	sigInt := make(chan os.Signal, 1)
