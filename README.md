@@ -70,7 +70,7 @@ brew upgrade yusuf-musleh/mmar-tap/mmar
 The fastest way to create a tunnel what is running on your `localhost:8080` using [Docker](https://www.docker.com/) is by running this command:
 
 ```
-docker run --rm --network host ghcr.io/yusuf-musleh/mmar:v0.2.6 client --local-port 8080
+docker run --rm --network host ghcr.io/yusuf-musleh/mmar:v0.2.6 client --backend localhost:8080
 ```
 
 ### Windows
@@ -90,16 +90,16 @@ $ mmar version
 mmar version 0.2.1
 ```
 
-1. Make sure you have your localhost server running on some port (eg: 8080)
-1. Run the `mmar` client, pointing it to your localhost port
+1. Make sure you have your backend server running (eg: localhost:8080, api.example.com, or https://service.com)
+1. Run the `mmar` client, pointing it to your backend server
 
 ```
-$ mmar client --local-port 8080
+$ mmar client --backend localhost:8080
 
 2025/02/02 16:26:54 Starting mmar client...
   Creating tunnel:
     Tunnel Host: mmar.dev
-    Local Port: 8080
+    Backend: localhost:8080
 
 2025/02/02 16:26:54 Tunnel created successfully!
 
@@ -111,12 +111,12 @@ A mmar tunnel is now open on:
 You can also specify a custom subdomain name:
 
 ```
-$ mmar client --local-port 8080 --custom-name myapp
+$ mmar client --backend localhost:8080 --custom-name myapp
 
 2025/02/02 16:26:54 Starting mmar client...
   Creating tunnel:
     Tunnel Host: mmar.dev
-    Local Port: 8080
+    Backend: localhost:8080
 
 2025/02/02 16:26:54 Tunnel created successfully!
 
@@ -128,12 +128,12 @@ A mmar tunnel is now open on:
 You can also specify an authentication token:
 
 ```
-$ mmar client --local-port 8080 --auth-token my-secret-token
+$ mmar client --backend localhost:8080 --api-key my-secret-token
 
 2025/02/02 16:26:54 Starting mmar client...
   Creating tunnel:
     Tunnel Host: mmar.dev
-    Local Port: 8080
+    Backend: localhost:8080
 
 2025/02/02 16:26:54 Tunnel created successfully!
 
@@ -143,7 +143,7 @@ A mmar tunnel is now open on:
 ```
 
 1. That's it! Now you have an HTTP tunnel open through `mmar.dev` on a randomly generated unique subdomain
-1. Access this link from anywhere and you should be able to access your localhost server
+1. Access this link from anywhere and you should be able to access your backend server
 1. You can see all the options `mmar` by running the help command:
 
 ```
@@ -165,6 +165,54 @@ Commands:
 Run `mmar <command> -h` to get help for a specific command
 ```
 
+## Backend Configuration
+
+The `--backend` flag supports multiple formats to specify your backend server. The backend must be specified (empty string will result in an error).
+
+### Supported Formats
+
+- **Hostname with port**: `localhost:8080`, `api.example.com:3000`
+- **Hostname only**: `api.example.com` (defaults to port 80)
+- **HTTPS URLs**: `https://api.example.com` (defaults to port 443)
+- **HTTP URLs**: `http://localhost` (defaults to port 80)
+- **IP addresses**: `192.168.1.100:8080`, `127.0.0.1:3000`
+- **Shorthand notation**: `:8080` (means `0.0.0.0:8080`), `::8080` (means `[::]:8080`)
+
+### Examples
+
+```bash
+# Local development server
+$ mmar client --backend localhost:8080
+
+# External API service (defaults to port 80)
+$ mmar client --backend api.example.com
+
+# HTTPS service (defaults to port 443)
+$ mmar client --backend https://secure-api.com
+
+# HTTP service (defaults to port 80)
+$ mmar client --backend http://localhost
+
+# Custom port with HTTPS
+$ mmar client --backend https://api.example.com:8443
+
+# IP address
+$ mmar client --backend 192.168.1.100:3000
+
+# Shorthand notation for all interfaces
+$ mmar client --backend :8080
+
+# IPv6 shorthand notation
+$ mmar client --backend ::8080
+```
+
+### Port Defaults
+
+- **HTTP URLs** (`http://`): Default to port 80 if no port specified
+- **HTTPS URLs** (`https://`): Default to port 443 if no port specified  
+- **Plain hostnames**: Default to port 80 if no port specified
+- **Empty string**: Results in error (backend must be specified)
+
 ### Configuring through Environment Variables
 
 You can define the various mmar command flags in environment variables rather than passing them in with the command. Here are the available environment variables along with the corresponding flags:
@@ -173,7 +221,7 @@ You can define the various mmar command flags in environment variables rather th
 MMAR__SERVER_HTTP_PORT     -> mmar server --http-port
 MMAR__SERVER_TCP_PORT      -> mmar server --tcp-port
 MMAR__SERVER_API_KEYS_FILE -> mmar server --api-keys-file
-MMAR__LOCAL_PORT           -> mmar client --local-port
+MMAR__BACKEND              -> mmar client --backend
 MMAR__TUNNEL_HTTP_PORT     -> mmar client --tunnel-http-port
 MMAR__TUNNEL_TCP_PORT      -> mmar client --tunnel-tcp-port
 MMAR__TUNNEL_HOST          -> mmar client --tunnel-host
@@ -208,7 +256,7 @@ $ mmar server --api-keys-file api-keys.yaml
 Clients must provide a valid authentication token when creating tunnels:
 
 ```bash
-$ mmar client --local-port 8080 --auth-token key1
+$ mmar client --backend localhost:8080 --api-key key1
 ```
 
 ### Features
@@ -364,7 +412,7 @@ To deploy mmar on your own VPS using docker, you can do the following:
 1. To create a tunnel using your self-hosted mmar tunnel run the following command on your local machine:
 
    ```
-   $ mmar client --tunnel-host example.com --local-port 8080
+   $ mmar client --tunnel-host example.com --backend localhost:8080
    ```
 
    That should open a mmar tunnel through your self-hosted mmar server pointing towards your `localhost:8080`.

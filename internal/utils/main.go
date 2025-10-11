@@ -8,11 +8,20 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/url"
 	"os"
 	"strings"
 	"syscall"
 
 	"github.com/yusuf-musleh/mmar/constants"
+)
+
+var (
+	ErrInvalidBackendEmpty       = errors.New("invalid backend: empty")
+	ErrInvalidURLEmptyHostname   = errors.New("invalid URL: empty hostname")
+	ErrInvalidURL                = errors.New("invalid URL")
+	ErrInvalidHostnamePortFormat = errors.New("invalid hostname:port format")
+	ErrInvalidHostnameSpaces     = errors.New("invalid hostname: contains spaces")
 )
 
 func ExtractSubdomain(host string) string {
@@ -122,4 +131,68 @@ func EnvVarOrDefault(envVar string, defaultVal string) string {
 		return defaultVal
 	}
 	return envValue
+}
+
+// ParseBackend parses a backend string and returns host and port
+// Supports formats: "localhost:1234", "api.example.com", "https://abcd.com", "http://example.com:8080", ":8080", "::8080"
+// If no port is specified, uses port 80 for HTTP and 443 for HTTPS
+// Returns an error if the backend string is invalid
+func ParseBackend(backend string) (host, port string, err error) {
+	if backend == "" {
+		return "", "", ErrInvalidBackendEmpty
+	}
+
+	// notation: :8080 -> 0.0.0.0:8080, ::8080 -> [::]:8080
+	if strings.HasPrefix(backend, "::") {
+		port := strings.TrimPrefix(backend, "::")
+		if port == "" {
+			return "", "", fmt.Errorf("%w: empty port", ErrInvalidHostnamePortFormat)
+		}
+		return "[::]", port, nil
+	}
+
+	if strings.HasPrefix(backend, ":") {
+		port := strings.TrimPrefix(backend, ":")
+		if port == "" {
+			return "", "", fmt.Errorf("%w: empty port", ErrInvalidHostnamePortFormat)
+		}
+		return "0.0.0.0", port, nil
+	}
+
+	// handles http:// and https://
+	if strings.HasPrefix(backend, "http://") || strings.HasPrefix(backend, "https://") {
+		u, err := url.Parse(backend)
+		if err != nil {
+			return "", "", fmt.Errorf("%w: %v", ErrInvalidURL, err)
+		}
+
+		if u.Host == "" {
+			return "", "", ErrInvalidURLEmptyHostname
+		}
+
+		host, port, err := net.SplitHostPort(u.Host)
+		if err != nil {
+			if u.Scheme == "https" {
+				return u.Host, "443", nil
+			}
+			return u.Host, "80", nil
+		}
+		return host, port, nil
+	}
+
+	if strings.Contains(backend, ":") {
+		host, port, err := net.SplitHostPort(backend)
+		if err != nil {
+			return "", "", fmt.Errorf("%w: %v", ErrInvalidHostnamePortFormat, err)
+		}
+		return host, port, nil
+	}
+
+	// basic check
+	if strings.Contains(backend, " ") {
+		return "", "", ErrInvalidHostnameSpaces
+	}
+
+	// default to HTTP port
+	return backend, "80", nil
 }
